@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     
     # Trust Ledger
     SERVER_ED25519_PRIVATE_KEY: str = ""
+
+    # Business calendar: attendance and wage periods are calendar dates, so the
+    # server needs one explicit IANA timezone to decide which date an instant
+    # belongs to (instead of depending on the host or database session zone).
+    BUSINESS_TIMEZONE: str = "Asia/Kolkata"
     
     # AI Assist (Optional)
     OLLAMA_BASE_URL: str = "http://localhost:11434"

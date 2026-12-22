@@ -20,7 +20,7 @@ export default function SyncStatusPage() {
     <div className="space-y-6">
       <PageHeader
         title="Synchronization Status"
-        description="Offline entries are saved to this device first (via IndexedDB) and queued here. Nothing leaves this browser until a sync is run — this is a simulated sync, not a live connection to a server."
+        description="Entries made while offline are saved on this device first (in IndexedDB) and queued here. Sync now sends them to the server, which applies each one once and reports any conflicts."
         action={
           <Button onClick={syncNow} loading={isSyncing} icon={<RefreshCw size={16} />} disabled={!isOnline}>
             Sync now

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ShieldCheck, ShieldAlert, Search } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, Search, RefreshCw } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import Card, { CardHeader } from '../../components/common/Card';
 import Button from '../../components/common/Button';
@@ -9,9 +9,17 @@ import Pagination from '../../components/common/Pagination';
 import EmptyState from '../../components/common/EmptyState';
 import { usePagination } from '../../hooks/usePagination';
 import { useAppData } from '../../contexts/AppDataContext';
-import { verifyLedgerChain, type VerificationResult } from '../../utils/hash';
+import { verifyLedger } from '../../lib/api/ledger';
+import { ApiError } from '../../lib/apiClient';
 import { formatDateTime } from '../../utils/formatters';
 import type { LedgerEntityType } from '../../types';
+
+interface VerificationResult {
+  valid: boolean;
+  checkedCount: number;
+  firstMismatchSeq: number | null;
+  errorMessage: string | null;
+}
 
 const ENTITY_LABEL: Record<LedgerEntityType, string> = {
   attendance: 'Attendance',
@@ -20,13 +28,18 @@ const ENTITY_LABEL: Record<LedgerEntityType, string> = {
   advance: 'Advance',
   deduction: 'Deduction',
   payment: 'Payment',
+  worker: 'Worker management',
+  site: 'Worksite',
+  wage_statement: 'Wage calculation',
+  sync: 'Synchronization',
   policy_change: 'Policy change',
+  dispute: 'Dispute',
   dispute_resolution: 'Dispute resolution',
   conflict_resolution: 'Conflict resolution',
 };
 
 export default function LedgerExplorer() {
-  const { ledgerEntries } = useAppData();
+  const { ledgerEntries, reload } = useAppData();
   const [entityFilter, setEntityFilter] = useState<'all' | LedgerEntityType>('all');
   const [search, setSearch] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -41,13 +54,32 @@ export default function LedgerExplorer() {
 
   const { page, pageCount, pageItems, setPage, totalItems, pageSize } = usePagination(filtered, 10);
 
-  const runVerification = () => {
+  const runVerification = async () => {
     setVerifying(true);
     setResult(null);
-    setTimeout(() => {
-      setResult(verifyLedgerChain(ledgerEntries));
+    try {
+      // Real call to GET /ledger/verify — the server recomputes the entire
+      // SHA-256 hash chain server-side and reports the first mismatched seq, if any.
+      const wire = await verifyLedger();
+      setResult({
+        valid: wire.is_valid,
+        checkedCount: wire.total_entries,
+        firstMismatchSeq: wire.first_mismatch_seq,
+        errorMessage: wire.error_message,
+      });
+      // Fetch the current tail after verification, so a payment, wage
+      // calculation, or sync entry created in another view is visible.
+      reload();
+    } catch (err) {
+      setResult({
+        valid: false,
+        checkedCount: 0,
+        firstMismatchSeq: null,
+        errorMessage: err instanceof ApiError ? err.message : 'Could not reach the server to verify the ledger.',
+      });
+    } finally {
       setVerifying(false);
-    }, 600);
+    }
   };
 
   return (
@@ -60,11 +92,16 @@ export default function LedgerExplorer() {
       <Card>
         <CardHeader
           title="Ledger verification"
-          subtitle="Recomputes the hash chain and reports the first point of tampering, if any — simulated locally for this demo."
+          subtitle="Recomputes the hash chain server-side and reports the first point of tampering, if any."
           action={
-            <Button onClick={runVerification} loading={verifying} icon={<ShieldCheck size={16} />}>
-              Verify chain
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" onClick={reload} icon={<RefreshCw size={15} />}>
+                Refresh entries
+              </Button>
+              <Button onClick={runVerification} loading={verifying} icon={<ShieldCheck size={16} />}>
+                Verify chain
+              </Button>
+            </div>
           }
         />
         {result && (
@@ -81,9 +118,11 @@ export default function LedgerExplorer() {
                   : `Tamper detected at sequence #${result.firstMismatchSeq}.`}
               </p>
               <p className="text-xs opacity-80 mt-0.5">
-                {result.valid
-                  ? 'Every recomputed hash matches the stored hash and links correctly to the previous entry.'
-                  : "This row's stored payload no longer matches what its hash was originally computed from — everything after this point should be investigated."}
+                {result.errorMessage
+                  ? result.errorMessage
+                  : result.valid
+                    ? 'Every recomputed hash matches the stored hash and links correctly to the previous entry.'
+                    : "This row's stored payload no longer matches what its hash was originally computed from — everything after this point should be investigated."}
               </p>
             </div>
           </div>

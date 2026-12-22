@@ -16,7 +16,7 @@ export default function WorkerDirectory() {
   const [search, setSearch] = useState('');
 
   const mySiteIds = new Set(sites.filter((s) => s.supervisorId === user?.id).map((s) => s.id));
-  const siteWorkers = workers.filter((w) => mySiteIds.has(w.siteId ?? '') && w.name.toLowerCase().includes(search.toLowerCase()));
+  const siteWorkers = workers.filter((w) => w.role === 'worker' && mySiteIds.has(w.siteId ?? '') && w.name.toLowerCase().includes(search.toLowerCase()));
 
   return (
     <div className="space-y-6">

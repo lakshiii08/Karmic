@@ -4,7 +4,8 @@ Attendance and work-log schemas.
 from datetime import datetime, date
 from decimal import Decimal
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from app.core.timeutils import ensure_not_future, to_business_naive
 
 
 class AttendanceEventCreate(BaseModel):
@@ -15,6 +16,19 @@ class AttendanceEventCreate(BaseModel):
     device_timestamp: datetime
     client_event_id: str
     device_id: Optional[str] = None
+
+    @field_validator("device_timestamp")
+    @classmethod
+    def _normalise_device_timestamp(cls, value: datetime) -> datetime:
+        """Store attendance as naive business-local time so its date is the work date.
+
+        An aware timestamp (e.g. ``...Z`` from an older client) would otherwise be
+        converted by the database session timezone, which can move it onto a
+        different calendar date than the one the worker actually worked.
+        """
+        local = to_business_naive(value)
+        ensure_not_future(local.date(), "device_timestamp")
+        return local
 
 
 class AttendanceEventResponse(BaseModel):
@@ -41,6 +55,11 @@ class PieceRateEntryCreate(BaseModel):
     work_date: date
     client_event_id: str
 
+    @field_validator("work_date")
+    @classmethod
+    def _work_date_not_future(cls, value: date) -> date:
+        return ensure_not_future(value, "work_date")
+
 
 class PieceRateEntryResponse(BaseModel):
     """Schema for piece-rate entry response."""
@@ -63,6 +82,11 @@ class OvertimeEntryCreate(BaseModel):
     hours: Decimal = Field(..., gt=0, le=24, decimal_places=2)
     work_date: date
     client_event_id: str
+
+    @field_validator("work_date")
+    @classmethod
+    def _work_date_not_future(cls, value: date) -> date:
+        return ensure_not_future(value, "work_date")
 
 
 class OvertimeEntryResponse(BaseModel):

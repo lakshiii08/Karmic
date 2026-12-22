@@ -23,7 +23,7 @@ export default function Tabs({
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(item.key)}
-            className={`relative shrink-0 px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`relative shrink-0 px-3 sm:px-4 py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
               isActive ? 'text-karmic-700' : 'text-ink-500 hover:text-ink-700'
             }`}
           >

@@ -29,6 +29,8 @@ import EarningsPage from './pages/worker/EarningsPage';
 import PaymentsPage from './pages/worker/PaymentsPage';
 import WorkerAssistPage from './pages/worker/AssistPage';
 
+import SettingsPage from './pages/settings/SettingsPage';
+
 import NotFound from './pages/NotFound';
 
 export default function App() {
@@ -48,6 +50,7 @@ export default function App() {
           <Route path="/admin/ledger" element={<LedgerExplorer />} />
           <Route path="/admin/conflicts" element={<ConflictQueue />} />
           <Route path="/admin/analytics" element={<Analytics />} />
+          <Route path="/admin/settings" element={<SettingsPage />} />
         </Route>
       </Route>
 
@@ -59,6 +62,7 @@ export default function App() {
           <Route path="/supervisor/work-log" element={<WorkLogPage />} />
           <Route path="/supervisor/sync" element={<SyncStatusPage />} />
           <Route path="/supervisor/assist" element={<SupervisorAssistPage />} />
+          <Route path="/supervisor/settings" element={<SettingsPage />} />
         </Route>
       </Route>
 
@@ -69,6 +73,7 @@ export default function App() {
           <Route path="/worker/earnings" element={<EarningsPage />} />
           <Route path="/worker/payments" element={<PaymentsPage />} />
           <Route path="/worker/assist" element={<WorkerAssistPage />} />
+          <Route path="/worker/settings" element={<SettingsPage />} />
         </Route>
       </Route>
 

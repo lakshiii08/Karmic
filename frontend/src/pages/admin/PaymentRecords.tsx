@@ -34,6 +34,7 @@ export default function PaymentRecords() {
   const [search, setSearch] = useState('');
   const [methodFilter, setMethodFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const workerOptions = workers.filter((worker) => worker.role === 'worker' && worker.active);
 
   const {
     register,
@@ -45,15 +46,17 @@ export default function PaymentRecords() {
   const enriched = useMemo(
     () =>
       payments
-        .map((p) => ({ payment: p, worker: workers.find((w) => w.id === p.workerId) }))
-        .filter((e) => e.worker)
+        .map((payment) => ({ payment, worker: workers.find((w) => w.id === payment.workerId) ?? null }))
+        // Never hide a real payment just because the current worker directory
+        // snapshot is incomplete; show an identifiable fallback instead.
         .sort((a, b) => (a.payment.paidAt < b.payment.paidAt ? 1 : -1)),
     [payments, workers],
   );
 
-  const filtered = enriched.filter((e) => {
-    const matchesSearch = e.worker!.name.toLowerCase().includes(search.toLowerCase());
-    const matchesMethod = methodFilter === 'all' || e.payment.method === methodFilter;
+  const filtered = enriched.filter((entry) => {
+    const workerName = entry.worker?.name ?? `Worker ${entry.payment.workerId.slice(0, 8)}`;
+    const matchesSearch = workerName.toLowerCase().includes(search.toLowerCase());
+    const matchesMethod = methodFilter === 'all' || entry.payment.method === methodFilter;
     return matchesSearch && matchesMethod;
   });
 
@@ -61,9 +64,11 @@ export default function PaymentRecords() {
 
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
 
-  const onSubmit = (values: FormValues) => {
-    recordPayment(values);
-    setModalOpen(false);
+  const onSubmit = async (values: FormValues) => {
+    const recorded = await recordPayment(values);
+    // Keep the modal open when the API rejected the payment. The user can
+    // correct dates/amounts instead of silently losing the form state.
+    if (recorded) setModalOpen(false);
   };
 
   return (
@@ -75,7 +80,7 @@ export default function PaymentRecords() {
           <Button
             icon={<Plus size={16} />}
             onClick={() => {
-              reset({ workerId: workers[0]?.id ?? '', amount: 0, periodStart: '', periodEnd: '', method: 'bank_transfer' });
+              reset({ workerId: workerOptions[0]?.id ?? '', amount: 0, periodStart: '', periodEnd: '', method: 'bank_transfer' });
               setModalOpen(true);
             }}
           >
@@ -126,12 +131,14 @@ export default function PaymentRecords() {
               <tbody>
                 {pageItems.map(({ payment, worker }) => {
                   const Icon = METHOD_ICON[payment.method];
+                  const workerName = worker?.name ?? `Unknown worker (${payment.workerId.slice(0, 8)})`;
+                  const workerColor = worker?.avatarColor ?? '#64748b';
                   return (
                     <tr key={payment.id} className="border-b border-ink-50 last:border-0 hover:bg-ink-50/60">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <Avatar name={worker!.name} color={worker!.avatarColor} size={30} />
-                          <span className="font-medium text-ink-800">{worker!.name}</span>
+                          <Avatar name={workerName} color={workerColor} size={30} />
+                          <span className="font-medium text-ink-800">{workerName}</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-ink-500">
@@ -163,7 +170,7 @@ export default function PaymentRecords() {
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           <FormField label="Worker" htmlFor="workerId" error={errors.workerId?.message}>
             <Select id="workerId" {...register('workerId')}>
-              {workers.filter((w) => w.active).map((w) => (
+              {workerOptions.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>

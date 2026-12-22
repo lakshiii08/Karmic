@@ -9,6 +9,8 @@ import { AttendancePill } from '../../components/common/StatusPill';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
 import { isoDateDaysAgo } from '../../utils/formatters';
+import { isStatusEvent } from '../../utils/attendanceByDate';
+import { dateKeyOfTimestamp } from '../../utils/dates';
 
 export default function SupervisorOverview() {
   const { user } = useAuth();
@@ -16,9 +18,10 @@ export default function SupervisorOverview() {
   const mySites = sites.filter((s) => s.supervisorId === user?.id);
   const [siteId, setSiteId] = useState(mySites[0]?.id ?? sites[0]?.id ?? '');
 
-  const siteWorkers = workers.filter((w) => w.siteId === siteId);
-  const todayIso = isoDateDaysAgo(0).slice(0, 10);
-  const todaysEvents = attendanceEvents.filter((a) => a.siteId === siteId && a.deviceTimestamp.slice(0, 10) === todayIso);
+  const siteWorkers = workers.filter((w) => w.role === 'worker' && w.siteId === siteId);
+  // Local calendar date; acknowledgements are receipts, not attendance, so they are excluded.
+  const todayIso = isoDateDaysAgo(0);
+  const todaysEvents = attendanceEvents.filter((a) => a.siteId === siteId && isStatusEvent(a) && dateKeyOfTimestamp(a.deviceTimestamp) === todayIso);
   const present = todaysEvents.filter((a) => a.eventType === 'check_in' || a.eventType === 'half_day').length;
   const pendingCount = outbox.filter((o) => o.status === 'pending').length;
 

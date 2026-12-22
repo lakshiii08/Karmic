@@ -13,6 +13,7 @@ from app.schemas.user import UserCreate, UserUpdate, UserResponse
 from app.schemas.site import SiteCreate, SiteResponse
 from app.schemas.wage import WagePolicyCreate, WagePolicyResponse
 from app.crud import user as crud_user
+from app.services import trust_ledger
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -30,6 +31,14 @@ async def create_worker(
         raise HTTPException(status_code=400, detail="Phone number already registered")
     
     user = await crud_user.create(db, user_data)
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="worker",
+        entity_id=user.id,
+        event_type="WORKER_CREATED",
+        payload={"worker_id": user.id, "name": user.name, "phone": user.phone, "role": user.role, "site_id": user.site_id},
+        signed_by=current_user.id,
+    )
     return UserResponse.model_validate(user)
 
 
@@ -42,10 +51,16 @@ async def list_workers(
     current_user: User = Depends(require_roles(["admin", "supervisor"])),
     db: AsyncSession = Depends(get_db)
 ):
-    """List all workers."""
+    """List all workers. Supervisors are restricted to their own site."""
+    effective_site_id = site_id
+    if current_user.role == "supervisor":
+        # A supervisor may never see another site's roster, regardless of
+        # what site_id was requested.
+        effective_site_id = current_user.site_id
+
     users = await crud_user.get_all(db, skip=skip, limit=limit, role=role)
-    if site_id:
-        users = [u for u in users if u.site_id == site_id]
+    if effective_site_id:
+        users = [u for u in users if u.site_id == effective_site_id]
     return [UserResponse.model_validate(u) for u in users]
 
 
@@ -60,6 +75,14 @@ async def update_worker(
     user = await crud_user.update(db, user_id, user_data)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="worker",
+        entity_id=user.id,
+        event_type="WORKER_UPDATED",
+        payload={"worker_id": user.id, "name": user.name, "site_id": user.site_id, "active": user.active},
+        signed_by=current_user.id,
+    )
     return UserResponse.model_validate(user)
 
 
@@ -73,6 +96,14 @@ async def deactivate_worker(
     user = await crud_user.deactivate(db, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="worker",
+        entity_id=user.id,
+        event_type="WORKER_DEACTIVATED",
+        payload={"worker_id": user.id, "active": False},
+        signed_by=current_user.id,
+    )
     return UserResponse.model_validate(user)
 
 
@@ -91,6 +122,14 @@ async def create_site(
     db.add(site)
     await db.flush()
     await db.refresh(site)
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="site",
+        entity_id=site.id,
+        event_type="SITE_CREATED",
+        payload={"site_id": site.id, "name": site.name, "location": site.location, "supervisor_id": site.supervisor_id},
+        signed_by=current_user.id,
+    )
     return SiteResponse.model_validate(site)
 
 
@@ -125,7 +164,42 @@ async def create_wage_policy(
     db.add(policy)
     await db.flush()
     await db.refresh(policy)
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="policy_change",
+        entity_id=policy.id,
+        event_type="WAGE_POLICY_CREATED",
+        payload={
+            "policy_id": policy.id,
+            "site_id": policy.site_id,
+            "wage_type": policy.wage_type,
+            "base_rate": str(policy.base_rate),
+            "overtime_multiplier": str(policy.overtime_multiplier),
+            "task_type": policy.task_type,
+            "effective_from": policy.effective_from.isoformat(),
+        },
+        signed_by=current_user.id,
+    )
     return WagePolicyResponse.model_validate(policy)
+
+
+@router.get("/wage-policies", response_model=List[WagePolicyResponse])
+async def list_wage_policies(
+    site_id: str | None = None,
+    current_user: User = Depends(require_roles(["admin", "supervisor"])),
+    db: AsyncSession = Depends(get_db)
+):
+    """List wage policies, optionally filtered by site. Supervisors are restricted to their own site."""
+    effective_site_id = site_id
+    if current_user.role == "supervisor":
+        effective_site_id = current_user.site_id
+
+    stmt = select(WagePolicy).order_by(WagePolicy.effective_from.desc())
+    if effective_site_id:
+        stmt = stmt.where(WagePolicy.site_id == effective_site_id)
+    result = await db.execute(stmt)
+    policies = list(result.scalars().all())
+    return [WagePolicyResponse.model_validate(p) for p in policies]
 
 
 @router.get("/dashboard")

@@ -4,7 +4,8 @@ Wage-related schemas.
 from datetime import datetime, date
 from decimal import Decimal
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from app.core.timeutils import ensure_not_future
 
 
 class WagePolicyCreate(BaseModel):
@@ -41,6 +42,11 @@ class AdvanceCreate(BaseModel):
     given_on: date
     client_event_id: str
 
+    @field_validator("given_on")
+    @classmethod
+    def _given_on_not_future(cls, value: date) -> date:
+        return ensure_not_future(value, "given_on")
+
 
 class AdvanceResponse(BaseModel):
     """Schema for advance response."""
@@ -63,6 +69,11 @@ class DeductionCreate(BaseModel):
     reason: str = Field(..., min_length=1, max_length=255)
     applied_on: date
     client_event_id: str
+
+    @field_validator("applied_on")
+    @classmethod
+    def _applied_on_not_future(cls, value: date) -> date:
+        return ensure_not_future(value, "applied_on")
 
 
 class DeductionResponse(BaseModel):
@@ -108,6 +119,8 @@ class WageStatementResponse(BaseModel):
     worker_id: str
     period_start: date
     period_end: date
+    days_present: int
+    days_absent: int
     gross: Decimal
     overtime_pay: Decimal
     piece_rate_pay: Decimal

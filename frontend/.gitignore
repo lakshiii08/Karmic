@@ -27,3 +27,8 @@ Thumbs.db
 
 # Test coverage
 coverage
+
+# Environment
+.env
+.env.*
+!.env.example

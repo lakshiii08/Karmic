@@ -51,6 +51,11 @@ class Token(BaseModel):
     user: UserResponse
 
 
+class RefreshTokenRequest(BaseModel):
+    """Schema for refresh token request body."""
+    refresh_token: str
+
+
 class DeviceRegister(BaseModel):
     """Schema for device registration."""
     fingerprint: str = Field(..., min_length=1)

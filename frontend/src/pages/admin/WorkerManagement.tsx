@@ -37,7 +37,7 @@ export default function WorkerManagement() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingWorker, setEditingWorker] = useState<User | null>(null);
-  const [confirmTarget, setConfirmTarget] = useState<User | null>(null);
+  const [statusAction, setStatusAction] = useState<{ worker: User; nextActive: boolean } | null>(null);
 
   const {
     register,
@@ -48,6 +48,7 @@ export default function WorkerManagement() {
 
   const filtered = useMemo(() => {
     return workers.filter((w) => {
+      if (w.role !== 'worker') return false;
       const matchesSearch =
         w.name.toLowerCase().includes(search.toLowerCase()) || w.phone.includes(search.trim());
       const matchesSite = siteFilter === 'all' || w.siteId === siteFilter;
@@ -76,11 +77,11 @@ export default function WorkerManagement() {
     setModalOpen(true);
   };
 
-  const onSubmit = (values: FormValues) => {
+  const onSubmit = async (values: FormValues) => {
     if (editingWorker) {
-      updateWorker(editingWorker.id, values);
+      await updateWorker(editingWorker.id, values);
     } else {
-      addWorker(values);
+      await addWorker(values);
     }
     setModalOpen(false);
   };
@@ -152,15 +153,26 @@ export default function WorkerManagement() {
                     </td>
                     <td className="px-4 py-3 text-ink-500">{formatDate(w.joinedOn)}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={w.active ? 'success' : 'neutral'}>{w.active ? 'Active' : 'Deactivated'}</Badge>
+                      <Badge tone={w.active ? 'success' : 'neutral'} icon={w.active ? <UserCheck size={12} /> : <UserX size={12} />}>
+                        {w.active ? 'Active' : 'Deactivated'}
+                      </Badge>
                     </td>
                     <td className="px-4 py-3">
                       <Dropdown
                         actions={[
                           { label: 'Edit details', icon: <Pencil size={14} />, onClick: () => openEditModal(w) },
                           w.active
-                            ? { label: 'Deactivate', icon: <UserX size={14} />, tone: 'danger', onClick: () => setConfirmTarget(w) }
-                            : { label: 'Reactivate', icon: <UserCheck size={14} />, onClick: () => setWorkerActive(w.id, true) },
+                            ? {
+                                label: 'Deactivate',
+                                icon: <UserX size={14} />,
+                                tone: 'danger',
+                                onClick: () => setStatusAction({ worker: w, nextActive: false }),
+                              }
+                            : {
+                                label: 'Reactivate',
+                                icon: <UserCheck size={14} />,
+                                onClick: () => setStatusAction({ worker: w, nextActive: true }),
+                              },
                         ]}
                       />
                     </td>
@@ -190,6 +202,7 @@ export default function WorkerManagement() {
           </FormField>
           <FormField label="Worksite" htmlFor="siteId" error={errors.siteId?.message}>
             <Select id="siteId" {...register('siteId')}>
+              <option value="">Select a worksite</option>
               {sites.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -221,15 +234,20 @@ export default function WorkerManagement() {
       </Modal>
 
       <ConfirmDialog
-        open={!!confirmTarget}
-        title="Deactivate worker?"
-        message={`${confirmTarget?.name ?? 'This worker'} will no longer be able to log in or be assigned new work, but all their attendance, wage and ledger history will be preserved exactly as-is.`}
-        confirmLabel="Deactivate"
+        open={!!statusAction}
+        title={statusAction?.nextActive ? 'Reactivate worker?' : 'Deactivate worker?'}
+        message={
+          statusAction?.nextActive
+            ? `${statusAction.worker.name} will be able to log in and be assigned new work again. Their full attendance, wage and ledger history is unaffected — nothing was ever deleted.`
+            : `${statusAction?.worker.name ?? 'This worker'} will no longer be able to log in or be assigned new work, but all their attendance, wage and ledger history will be preserved exactly as-is. Workers are never permanently deleted, to keep the audit trail intact.`
+        }
+        confirmLabel={statusAction?.nextActive ? 'Reactivate' : 'Deactivate'}
+        tone={statusAction?.nextActive ? 'primary' : 'danger'}
         onConfirm={() => {
-          if (confirmTarget) setWorkerActive(confirmTarget.id, false);
-          setConfirmTarget(null);
+          if (statusAction) setWorkerActive(statusAction.worker.id, statusAction.nextActive);
+          setStatusAction(null);
         }}
-        onCancel={() => setConfirmTarget(null)}
+        onCancel={() => setStatusAction(null)}
       />
     </div>
   );

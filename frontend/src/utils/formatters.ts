@@ -1,3 +1,5 @@
+import { addDaysToKey, parseDateKey, todayKey } from './dates';
+
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -6,8 +8,14 @@ export function formatCurrency(amount: number): string {
   }).format(amount);
 }
 
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function formatDate(iso: string, opts: Intl.DateTimeFormatOptions = {}): string {
-  return new Date(iso).toLocaleDateString('en-IN', {
+  // A date-only string such as "2026-12-22" is a calendar date, not an
+  // instant. `new Date("2026-12-22")` is UTC midnight, which displays as the
+  // previous day anywhere west of UTC, so build it as a local date instead.
+  const date = DATE_ONLY.test(iso) ? parseDateKey(iso) : new Date(iso);
+  return date.toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
@@ -50,8 +58,7 @@ export function isoDaysAgo(days: number): string {
   return d.toISOString();
 }
 
+/** Local calendar date (YYYY-MM-DD) `days` days before today. Not UTC: see utils/dates.ts. */
 export function isoDateDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
+  return addDaysToKey(todayKey(), -days);
 }

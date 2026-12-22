@@ -34,7 +34,7 @@ const ROLE_OPTIONS: { role: Role; label: string; icon: typeof Users; demoPhone: 
 const HOME_BY_ROLE: Record<Role, string> = { admin: '/admin', supervisor: '/supervisor', worker: '/worker' };
 
 export default function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, isLoading, login } = useAuth();
   const [role, setRole] = useState<Role>('worker');
   const [showPin, setShowPin] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -46,13 +46,14 @@ export default function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
+  if (isLoading) return null;
   if (user) return <Navigate to={HOME_BY_ROLE[user.role]} replace />;
 
   const activeOption = ROLE_OPTIONS.find((o) => o.role === role)!;
 
-  const onSubmit = (values: FormValues) => {
+  const onSubmit = async (values: FormValues) => {
     setFeedback(null);
-    const result = login(role, values.phone, values.pin);
+    const result = await login(role, values.phone, values.pin);
     setFeedback({ type: result.success ? 'success' : 'error', message: result.message });
     if (!result.success) reset({ ...values, pin: '' });
   };
@@ -213,6 +214,11 @@ export default function LoginPage() {
           >
             Use demo {activeOption.label.toLowerCase()} credentials
           </button>
+
+          <p className="mt-6 text-center text-xs text-ink-400">
+            Don&apos;t have an account? Contact your site administrator — accounts are created for you, there&apos;s
+            no self sign-up.
+          </p>
         </div>
       </div>
     </div>

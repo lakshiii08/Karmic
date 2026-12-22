@@ -10,12 +10,15 @@ export default function DashboardLayout({ items, roleLabel }: { items: NavItem[]
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-ink-50">
+    // `h-dvh` tracks the visible viewport on phones (100vh includes the area
+    // behind the browser toolbar, which hid the bottom of every page and the
+    // nav bar); `h-screen` stays as the fallback for older browsers.
+    <div className="flex h-screen h-dvh overflow-hidden bg-ink-50">
       <Sidebar items={items} roleLabel={roleLabel} isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex flex-1 flex-col min-w-0">
         <Topbar onMenuClick={() => setSidebarOpen(true)} />
         <OfflineBanner />
-        <main className="flex-1 overflow-y-auto px-4 py-5 md:px-8 md:py-7 pb-20 md:pb-7">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 md:px-8 md:py-7 pb-24 md:pb-7">
           <div className="mx-auto w-full max-w-7xl">
             <Outlet />
           </div>

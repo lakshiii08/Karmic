@@ -12,6 +12,7 @@ import type { AssistLanguage, WageStatement } from '../types';
 import { formatCurrency } from '../utils/formatters';
 
 export interface AssistContext {
+  workerId?: string;
   workerName: string;
   statement?: WageStatement;
   outstandingAdvance?: number;
