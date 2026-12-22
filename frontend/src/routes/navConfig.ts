@@ -17,12 +17,15 @@ import {
   Home,
   Wallet2,
   Receipt,
+  Settings,
   type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem {
   path: string;
   label: string;
+  /** Compact label for the phone bottom bar, where the full label would be truncated. */
+  shortLabel?: string;
   icon: LucideIcon;
   end?: boolean;
 }
@@ -37,6 +40,7 @@ export const adminNav: NavItem[] = [
   { path: '/admin/ledger', label: 'TrustLedger', icon: ShieldCheck },
   { path: '/admin/conflicts', label: 'Conflicts', icon: GitPullRequestArrow },
   { path: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { path: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
 export const supervisorNav: NavItem[] = [
@@ -46,12 +50,14 @@ export const supervisorNav: NavItem[] = [
   { path: '/supervisor/work-log', label: 'Work Log', icon: Hammer },
   { path: '/supervisor/sync', label: 'Sync Status', icon: RefreshCw },
   { path: '/supervisor/assist', label: 'Karmic Assist', icon: Sparkles },
+  { path: '/supervisor/settings', label: 'Settings', icon: Settings },
 ];
 
 export const workerNav: NavItem[] = [
   { path: '/worker', label: 'Home', icon: Home, end: true },
   { path: '/worker/history', label: 'History', icon: History },
   { path: '/worker/earnings', label: 'Earnings', icon: Wallet2 },
-  { path: '/worker/payments', label: 'Payments & Advances', icon: Receipt },
-  { path: '/worker/assist', label: 'Karmic Assist', icon: Sparkles },
+  { path: '/worker/payments', label: 'Payments & Advances', shortLabel: 'Payments', icon: Receipt },
+  { path: '/worker/assist', label: 'Karmic Assist', shortLabel: 'Assist', icon: Sparkles },
+  { path: '/worker/settings', label: 'Settings', icon: Settings },
 ];

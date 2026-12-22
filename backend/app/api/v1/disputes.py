@@ -11,6 +11,7 @@ from app.models.user import User
 from app.models.dispute import Dispute
 from app.schemas.dispute import DisputeCreate, DisputeUpdate, DisputeResponse
 from datetime import datetime
+from app.services import trust_ledger
 
 router = APIRouter(prefix="/disputes", tags=["disputes"])
 
@@ -31,6 +32,20 @@ async def create_dispute(
     db.add(dispute)
     await db.flush()
     await db.refresh(dispute)
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="dispute",
+        entity_id=dispute.id,
+        event_type="DISPUTE_RAISED",
+        payload={
+            "dispute_id": dispute.id,
+            "worker_id": dispute.worker_id,
+            "related_entry_id": dispute.related_entry_id,
+            "description": dispute.description,
+            "status": dispute.status,
+        },
+        signed_by=current_user.id,
+    )
     
     return DisputeResponse.model_validate(dispute)
 
@@ -87,5 +102,20 @@ async def update_dispute(
     
     await db.flush()
     await db.refresh(dispute)
+    await trust_ledger.append_ledger_entry(
+        db=db,
+        entity_type="dispute_resolution",
+        entity_id=dispute.id,
+        event_type="DISPUTE_STATUS_UPDATED",
+        payload={
+            "dispute_id": dispute.id,
+            "worker_id": dispute.worker_id,
+            "status": dispute.status,
+            "resolution_notes": dispute.resolution_notes,
+            "resolved_by": dispute.resolved_by,
+            "resolved_at": dispute.resolved_at.isoformat() if dispute.resolved_at else None,
+        },
+        signed_by=current_user.id,
+    )
     
     return DisputeResponse.model_validate(dispute)

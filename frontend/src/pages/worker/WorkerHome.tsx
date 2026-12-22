@@ -1,49 +1,68 @@
+import { useMemo } from 'react';
 import { CalendarCheck, Wallet, HandCoins, CheckCircle2 } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import Card, { CardHeader } from '../../components/common/Card';
 import Button from '../../components/common/Button';
 import { AttendancePill } from '../../components/common/StatusPill';
-import OfflineBanner from '../../components/common/OfflineBanner';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
-import { formatCurrency, formatDateTime, isoDateDaysAgo } from '../../utils/formatters';
+import { useWageStatement } from '../../hooks/useWageStatement';
+import { dateKeyOfTimestamp, formatDayHeading, recentMonthPeriods, relativeDayName, todayKey } from '../../utils/dates';
+import { formatCurrency } from '../../utils/formatters';
 
 export default function WorkerHome() {
   const { user } = useAuth();
-  const { attendanceEvents, advances, wageStatements, acknowledgeAttendance } = useAppData();
+  const { attendanceEvents, advances, acknowledgeAttendance } = useAppData();
 
-  const myAttendance = attendanceEvents.filter((a) => a.workerId === user?.id).sort((a, b) => (a.deviceTimestamp < b.deviceTimestamp ? 1 : -1));
-  const todayIso = isoDateDaysAgo(0).slice(0, 10);
-  const todayEntry = myAttendance.find((a) => a.deviceTimestamp.slice(0, 10) === todayIso);
+  // "Today" is the viewer's local calendar date. An acknowledgement ('ack') is
+  // a receipt for a status, never a status itself, so it must not count here.
+  const today = todayKey();
+  const myStatusEvents = attendanceEvents
+    .filter((a) => a.workerId === user?.id && a.eventType !== 'ack')
+    .sort((a, b) => (a.deviceTimestamp < b.deviceTimestamp ? 1 : -1));
+  const todayEntry = myStatusEvents.find((a) => dateKeyOfTimestamp(a.deviceTimestamp) === today);
+  const unacknowledged = myStatusEvents.filter((a) => !a.acknowledged).slice(0, 5);
 
   const myAdvances = advances.filter((a) => a.workerId === user?.id);
   const outstanding = myAdvances.reduce((s, a) => s + a.outstandingBalance, 0);
 
-  const myStatements = wageStatements.filter((s) => s.workerId === user?.id).sort((a, b) => (a.periodStart < b.periodStart ? 1 : -1));
-  const latest = myStatements[0];
-
-  const unacknowledged = myAttendance.filter((a) => !a.acknowledged).slice(0, 5);
+  // Net pay for the current month so far (month start through today), from the
+  // backend wage engine: attendance, overtime, advances and deductions included.
+  const month = useMemo(() => recentMonthPeriods(1, today)[0], [today]);
+  const { statement, isLoading, error } = useWageStatement(user?.id, month.start, month.end);
+  const netValue = statement ? formatCurrency(statement.net) : isLoading ? 'Loading…' : error ? 'Unavailable' : '—';
 
   return (
     <div className="space-y-6">
       <PageHeader title={`Hi, ${user?.name.split(' ')[0]}`} description="Here's your attendance and earnings at a glance." />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="flex items-center gap-4">
-          <div className="rounded-lg bg-karmic-50 text-karmic-700 p-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+        <Card className="col-span-2 flex min-w-0 items-center gap-4 lg:col-span-1">
+          <div className="shrink-0 rounded-lg bg-karmic-50 text-karmic-700 p-3">
             <CalendarCheck size={20} />
           </div>
-          <div>
-            <p className="text-xs text-ink-500">Today</p>
-            {todayEntry ? <AttendancePill eventType={todayEntry.eventType} /> : <p className="text-sm text-ink-400">Not marked yet</p>}
+          <div className="min-w-0">
+            <p className="text-xs text-ink-500">Today · {formatDayHeading(today)}</p>
+            <div className="mt-1">
+              {todayEntry ? <AttendancePill eventType={todayEntry.eventType} /> : <p className="text-sm text-ink-400">Not marked yet</p>}
+            </div>
           </div>
         </Card>
-        <StatCard label="Net pay (latest period)" value={formatCurrency(latest?.net ?? 0)} icon={<Wallet size={18} />} tone="wage" />
-        <StatCard label="Outstanding advance" value={formatCurrency(outstanding)} icon={<HandCoins size={18} />} tone={outstanding > 0 ? 'danger' : 'karmic'} />
+        <StatCard
+          label="Net pay (this month)"
+          value={netValue}
+          icon={<Wallet size={18} />}
+          tone="wage"
+          subtext={error && !statement ? error : 'Month to date, after deductions'}
+        />
+        <StatCard
+          label="Outstanding advance"
+          value={formatCurrency(outstanding)}
+          icon={<HandCoins size={18} />}
+          tone={outstanding > 0 ? 'danger' : 'karmic'}
+        />
       </div>
-
-      <OfflineBanner />
 
       <Card>
         <CardHeader title="Entries awaiting your acknowledgement" subtitle="Acknowledging creates its own event — it never edits the original entry" />
@@ -51,15 +70,22 @@ export default function WorkerHome() {
           <p className="text-sm text-ink-400 py-6 text-center">You're all caught up — nothing pending.</p>
         ) : (
           <ul className="space-y-3">
-            {unacknowledged.map((a) => (
-              <li key={a.id} className="flex items-center gap-3 flex-wrap">
-                <AttendancePill eventType={a.eventType} />
-                <span className="text-sm text-ink-600 flex-1">{formatDateTime(a.deviceTimestamp)}</span>
-                <Button size="sm" variant="secondary" icon={<CheckCircle2 size={14} />} onClick={() => acknowledgeAttendance(a.id)}>
-                  Acknowledge
-                </Button>
-              </li>
-            ))}
+            {unacknowledged.map((a) => {
+              const day = dateKeyOfTimestamp(a.deviceTimestamp);
+              const relative = relativeDayName(day, today);
+              return (
+                <li key={a.id} className="flex items-center gap-3 flex-wrap">
+                  <AttendancePill eventType={a.eventType} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block whitespace-nowrap text-sm text-ink-700">{formatDayHeading(day)}</span>
+                    {relative && <span className="block text-xs text-ink-400">{relative}</span>}
+                  </span>
+                  <Button size="sm" variant="secondary" icon={<CheckCircle2 size={14} />} onClick={() => acknowledgeAttendance(a.id)}>
+                    Acknowledge
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>

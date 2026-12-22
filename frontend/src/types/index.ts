@@ -7,6 +7,19 @@ export type Role = 'worker' | 'supervisor' | 'admin';
 
 export type SyncStatus = 'pending' | 'synced' | 'failed' | 'conflict';
 
+/** Per-user notification preferences, shown and edited on the Settings page. */
+export interface NotificationPreferences {
+  attendanceUpdates: boolean;
+  paymentUpdates: boolean;
+  disputesAndConflicts: boolean;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  attendanceUpdates: true,
+  paymentUpdates: true,
+  disputesAndConflicts: true,
+};
+
 export interface User {
   id: string;
   name: string;
@@ -19,6 +32,15 @@ export interface User {
   wageType?: WageType;
   joinedOn: string; // ISO date
   pin?: string; // mock only — never do this in a real backend
+  language?: AssistLanguage; // Settings §: Hindi/English preference
+  notificationPreferences?: NotificationPreferences;
+}
+
+/** Org-wide settings, admin-editable only (Settings page, admin section). */
+export interface OrgSettings {
+  orgName: string;
+  supportContact: string;
+  defaultLanguage: AssistLanguage;
 }
 
 export interface Site {
@@ -158,7 +180,12 @@ export type LedgerEntityType =
   | 'advance'
   | 'deduction'
   | 'payment'
+  | 'worker'
+  | 'site'
+  | 'wage_statement'
+  | 'sync'
   | 'policy_change'
+  | 'dispute'
   | 'dispute_resolution'
   | 'conflict_resolution';
 

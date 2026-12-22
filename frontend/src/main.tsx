@@ -13,11 +13,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ToastProvider>
         <OfflineProvider>
-          <AppDataProvider>
-            <AuthProvider>
+          <AuthProvider>
+            <AppDataProvider>
               <App />
-            </AuthProvider>
-          </AppDataProvider>
+            </AppDataProvider>
+          </AuthProvider>
         </OfflineProvider>
       </ToastProvider>
     </BrowserRouter>

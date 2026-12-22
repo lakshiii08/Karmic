@@ -4,7 +4,7 @@ Wage-related models: policies, advances, deductions, payments, statements.
 import uuid
 from datetime import datetime, date
 from decimal import Decimal
-from sqlalchemy import String, Numeric, ForeignKey, DateTime, Date, Text
+from sqlalchemy import String, Numeric, ForeignKey, DateTime, Date, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
@@ -91,14 +91,19 @@ class Payment(Base):
 
 
 class WageStatement(Base):
-    """Computed wage statement model."""
+    """Computed wage statement model (one cached row per worker and period)."""
     
     __tablename__ = "wage_statements"
+    __table_args__ = (
+        UniqueConstraint("worker_id", "period_start", "period_end", name="uq_wage_statements_worker_period"),
+    )
     
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     worker_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=False, index=True)
     period_start: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     period_end: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    days_present: Mapped[int] = mapped_column(default=0, nullable=False)
+    days_absent: Mapped[int] = mapped_column(default=0, nullable=False)
     gross: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"), nullable=False)
     overtime_pay: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"), nullable=False)
     piece_rate_pay: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"), nullable=False)

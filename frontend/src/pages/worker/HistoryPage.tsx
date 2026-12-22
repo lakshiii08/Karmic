@@ -1,40 +1,46 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { History } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import Card from '../../components/common/Card';
 import Tabs from '../../components/common/Tabs';
 import Badge from '../../components/common/Badge';
-import { AttendancePill } from '../../components/common/StatusPill';
+import { AttendancePill, SyncStatusPill } from '../../components/common/StatusPill';
 import EmptyState from '../../components/common/EmptyState';
 import Pagination from '../../components/common/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
-import { formatCurrency, formatDate, formatDateTime } from '../../utils/formatters';
+import { groupAttendanceByDate } from '../../utils/attendanceByDate';
+import { formatDateKey, relativeDayName, todayKey } from '../../utils/dates';
+import { formatCurrency, formatDate } from '../../utils/formatters';
 
 export default function HistoryPage() {
   const { user } = useAuth();
   const { attendanceEvents, pieceRateEntries, overtimeEntries } = useAppData();
   const [tab, setTab] = useState<'attendance' | 'work'>('attendance');
+  const today = todayKey();
 
-  const myAttendance = attendanceEvents
-    .filter((a) => a.workerId === user?.id)
-    .sort((a, b) => (a.deviceTimestamp < b.deviceTimestamp ? 1 : -1));
+  // One row per calendar date (newest first), not one row per raw event: the
+  // status recorded for that date plus whether the worker acknowledged it.
+  const myDays = useMemo(
+    () => groupAttendanceByDate(attendanceEvents.filter((a) => a.workerId === user?.id)),
+    [attendanceEvents, user?.id],
+  );
   const myWork = [
     ...pieceRateEntries.filter((p) => p.workerId === user?.id).map((p) => ({ id: p.id, date: p.workDate, detail: `${p.quantity} units × ${formatCurrency(p.rateSnapshot)} — ${p.taskType.replace('_', ' ')}`, verified: !!p.verifiedBy })),
     ...overtimeEntries.filter((o) => o.workerId === user?.id).map((o) => ({ id: o.id, date: o.workDate, detail: `${o.hours} hrs overtime`, verified: !!o.approvedBy })),
   ].sort((a, b) => (a.date < b.date ? 1 : -1));
 
-  const attendancePage = usePagination(myAttendance, 10);
+  const attendancePage = usePagination(myDays, 10);
   const workPage = usePagination(myWork, 10);
 
   return (
     <div className="space-y-6">
-      <PageHeader title="History" description="Your complete attendance and work-log history." />
+      <PageHeader title="History" description="Your attendance, date by date, and your logged work." />
 
       <Tabs
         items={[
-          { key: 'attendance', label: 'Attendance history', count: myAttendance.length },
+          { key: 'attendance', label: 'Attendance by date', count: myDays.length },
           { key: 'work', label: 'Work history', count: myWork.length },
         ]}
         active={tab}
@@ -43,22 +49,35 @@ export default function HistoryPage() {
 
       <Card padded={false}>
         {tab === 'attendance' ? (
-          myAttendance.length === 0 ? (
-            <EmptyState icon={<History size={22} />} title="No attendance recorded yet" />
+          myDays.length === 0 ? (
+            <EmptyState icon={<History size={22} />} title="No attendance recorded yet" description="Days appear here as your supervisor marks them." />
           ) : (
             <>
               <ul className="divide-y divide-ink-100">
-                {attendancePage.pageItems.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                    <span className="text-sm text-ink-600">{formatDateTime(a.deviceTimestamp)}</span>
-                    <div className="flex items-center gap-2">
-                      {a.acknowledged && <Badge tone="neutral">Acknowledged</Badge>}
-                      <AttendancePill eventType={a.eventType} />
-                    </div>
-                  </li>
-                ))}
+                {attendancePage.pageItems.map((day) => {
+                  const relative = relativeDayName(day.date, today);
+                  return (
+                    <li key={`${day.workerId}-${day.date}`} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-ink-800">{formatDateKey(day.date, { weekday: 'short' })}</p>
+                        {relative && <p className="text-xs text-ink-400">{relative}</p>}
+                      </div>
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                        {day.acknowledged && <Badge tone="neutral">Acknowledged</Badge>}
+                        {day.status ? (
+                          <>
+                            <AttendancePill eventType={day.status.eventType} />
+                            {day.status.syncStatus !== 'synced' && <SyncStatusPill status={day.status.syncStatus} />}
+                          </>
+                        ) : (
+                          <Badge tone="neutral">No status</Badge>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
-              <div className="px-5 pb-4">
+              <div className="px-4 sm:px-5 pb-4">
                 <Pagination
                   page={attendancePage.page}
                   pageCount={attendancePage.pageCount}
@@ -75,8 +94,8 @@ export default function HistoryPage() {
           <>
             <ul className="divide-y divide-ink-100">
               {workPage.pageItems.map((w) => (
-                <li key={w.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
-                  <div>
+                <li key={w.id} className="flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5">
+                  <div className="min-w-0">
                     <p className="text-sm text-ink-700">{w.detail}</p>
                     <p className="text-xs text-ink-400">{formatDate(w.date)}</p>
                   </div>
@@ -84,7 +103,7 @@ export default function HistoryPage() {
                 </li>
               ))}
             </ul>
-            <div className="px-5 pb-4">
+            <div className="px-4 sm:px-5 pb-4">
               <Pagination
                 page={workPage.page}
                 pageCount={workPage.pageCount}

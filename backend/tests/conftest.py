@@ -1,9 +1,17 @@
 """
 Pytest configuration and fixtures.
 """
+import sys
 import pytest
 import asyncio
 from typing import AsyncGenerator
+
+# psycopg's async mode requires a selector-based event loop; Windows defaults
+# to ProactorEventLoop, which psycopg explicitly rejects. Force the selector
+# policy for the test suite only (the running app doesn't hit this because
+# uvicorn's default loop setup already uses the selector loop on Windows).
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from httpx import AsyncClient, ASGITransport
 from app.core.database import Base, get_db

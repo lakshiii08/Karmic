@@ -20,7 +20,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     pin_hash: Mapped[str] = mapped_column(String(255), nullable=True)
     public_key: Mapped[str] = mapped_column(String(255), nullable=True)  # Ed25519 public key
-    site_id: Mapped[str] = mapped_column(String(36), ForeignKey("sites.id"), nullable=True)
+    site_id: Mapped[str] = mapped_column(String(36), ForeignKey("sites.id", name="fk_users_site_id", use_alter=True), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     
@@ -40,7 +40,7 @@ class Site(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     location: Mapped[str] = mapped_column(String(255), nullable=False)
-    supervisor_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id"), nullable=True)
+    supervisor_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", name="fk_sites_supervisor_id", use_alter=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     
     # Relationships

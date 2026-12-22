@@ -8,6 +8,8 @@ import ComparisonBarChart from '../../components/charts/ComparisonBarChart';
 import DistributionPieChart from '../../components/charts/DistributionPieChart';
 import { useAppData } from '../../contexts/AppDataContext';
 import { formatCurrency, formatDate, isoDateDaysAgo } from '../../utils/formatters';
+import { isStatusEvent } from '../../utils/attendanceByDate';
+import { dateKeyOfTimestamp } from '../../utils/dates';
 
 export default function Analytics() {
   const { workers, sites, attendanceEvents, payments, advances, pieceRateEntries, overtimeEntries } = useAppData();
@@ -16,7 +18,7 @@ export default function Analytics() {
     () =>
       sites.map((site) => {
         const siteWorkerIds = new Set(workers.filter((w) => w.siteId === site.id).map((w) => w.id));
-        const events = attendanceEvents.filter((a) => siteWorkerIds.has(a.workerId));
+        const events = attendanceEvents.filter((a) => isStatusEvent(a) && siteWorkerIds.has(a.workerId));
         const present = events.filter((a) => a.eventType === 'check_in' || a.eventType === 'half_day').length;
         const rate = events.length ? Math.round((present / events.length) * 100) : 0;
         return { label: site.name.split(' ')[0], value: rate };
@@ -27,8 +29,8 @@ export default function Analytics() {
   const attendanceTrend = useMemo(() => {
     const days = Array.from({ length: 14 }, (_, i) => 13 - i);
     return days.map((d) => {
-      const dateIso = isoDateDaysAgo(d).slice(0, 10);
-      const dayEvents = attendanceEvents.filter((a) => a.deviceTimestamp.slice(0, 10) === dateIso);
+      const dateIso = isoDateDaysAgo(d);
+      const dayEvents = attendanceEvents.filter((a) => isStatusEvent(a) && dateKeyOfTimestamp(a.deviceTimestamp) === dateIso);
       const present = dayEvents.filter((a) => a.eventType === 'check_in' || a.eventType === 'half_day').length;
       const rate = dayEvents.length ? Math.round((present / dayEvents.length) * 100) : 0;
       return { label: formatDate(isoDateDaysAgo(d), { month: 'short' }), value: rate };

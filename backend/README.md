@@ -297,6 +297,7 @@ Database permissions prevent UPDATE/DELETE on ledger table.
 | `OLLAMA_BASE_URL` | Ollama API URL | http://localhost:11434 |
 | `OLLAMA_MODEL` | Ollama model name | qwen2.5:1.5b |
 | `OLLAMA_TIMEOUT` | Ollama request timeout (seconds) | 10 |
+| `BUSINESS_TIMEZONE` | IANA timezone that decides which calendar date an attendance event or wage period belongs to. Attendance timestamps are stored as naive local time in this zone; the date part is the work date. Needs the `tzdata` package on Windows. | Asia/Kolkata |
 
 ## Troubleshooting
 

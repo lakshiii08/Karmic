@@ -11,7 +11,6 @@ import Modal from '../../components/common/Modal';
 import FormField from '../../components/forms/FormField';
 import Select from '../../components/forms/Select';
 import { useAppData } from '../../contexts/AppDataContext';
-import { supervisors } from '../../data/mockData';
 import { formatDate } from '../../utils/formatters';
 
 const schema = z.object({
@@ -24,6 +23,7 @@ type FormValues = z.infer<typeof schema>;
 export default function WorksiteManagement() {
   const { sites, workers, addSite } = useAppData();
   const [modalOpen, setModalOpen] = useState(false);
+  const supervisors = workers.filter((w) => w.role === 'supervisor');
 
   const {
     register,
@@ -32,8 +32,8 @@ export default function WorksiteManagement() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
-  const onSubmit = (values: FormValues) => {
-    addSite(values);
+  const onSubmit = async (values: FormValues) => {
+    await addSite(values);
     setModalOpen(false);
   };
 
@@ -57,7 +57,7 @@ export default function WorksiteManagement() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {sites.map((site) => {
-          const workerCount = workers.filter((w) => w.siteId === site.id && w.active).length;
+          const workerCount = workers.filter((w) => w.role === 'worker' && w.siteId === site.id && w.active).length;
           return (
             <Card key={site.id} hoverable>
               <div className="flex items-start justify-between mb-3">

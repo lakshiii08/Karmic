@@ -15,6 +15,7 @@ import { SyncStatusPill } from '../../components/common/StatusPill';
 import EmptyState from '../../components/common/EmptyState';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppData } from '../../contexts/AppDataContext';
+import { todayKey } from '../../utils/dates';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 
 const pieceSchema = z.object({
@@ -37,9 +38,12 @@ export default function WorkLogPage() {
   const [tab, setTab] = useState<'piece' | 'overtime' | 'history'>('piece');
 
   const mySite = sites.find((s) => s.supervisorId === user?.id) ?? sites[0];
-  const siteWorkers = workers.filter((w) => w.siteId === mySite?.id && w.active);
-  const pieceWorkers = siteWorkers.filter((w) => w.wageType === 'piece_rate');
-  const today = new Date().toISOString().slice(0, 10);
+  const siteWorkers = workers.filter((w) => w.role === 'worker' && w.siteId === mySite?.id && w.active);
+  // Piece-rate output can be logged for any worker at the site: the rate is captured on each entry,
+  // and the backend has no per-worker wage type (that is a per-site wage policy concept).
+  const pieceWorkers = siteWorkers;
+  // Work dates are local calendar dates, not UTC (which is a day behind for part of the Indian morning).
+  const today = todayKey();
 
   const pieceForm = useForm<PieceValues>({ resolver: zodResolver(pieceSchema), defaultValues: { workerId: pieceWorkers[0]?.id ?? '', taskType: 'brick_laying', quantity: 20, rateSnapshot: 18 } });
   const otForm = useForm<OtValues>({ resolver: zodResolver(otSchema), defaultValues: { workerId: siteWorkers[0]?.id ?? '', hours: 2 } });
@@ -69,7 +73,7 @@ export default function WorkLogPage() {
         <Card className="max-w-lg">
           <CardHeader title="Log piece-rate output" subtitle="Captures task type, quantity, and the rate in effect right now" />
           {pieceWorkers.length === 0 ? (
-            <EmptyState icon={<Hammer size={22} />} title="No piece-rate workers at this site" />
+            <EmptyState icon={<Hammer size={22} />} title="No workers at this site yet" />
           ) : (
             <form
               onSubmit={pieceForm.handleSubmit((v) => {

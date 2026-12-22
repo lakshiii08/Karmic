@@ -10,15 +10,18 @@ import ComparisonBarChart from '../../components/charts/ComparisonBarChart';
 import { useAppData } from '../../contexts/AppDataContext';
 import { formatCurrency, formatDate, isoDateDaysAgo } from '../../utils/formatters';
 import { AttendancePill } from '../../components/common/StatusPill';
+import { isStatusEvent } from '../../utils/attendanceByDate';
+import { dateKeyOfTimestamp } from '../../utils/dates';
 
 export default function AdminOverview() {
   const { workers, sites, attendanceEvents, payments, advances, ledgerEntries, conflicts, disputes } = useAppData();
 
-  const activeWorkers = workers.filter((w) => w.active);
+  const activeWorkers = workers.filter((w) => w.role === 'worker' && w.active);
   const activeSites = sites.filter((s) => s.status === 'active');
 
-  const todayIso = isoDateDaysAgo(0).slice(0, 10);
-  const todaysAttendance = attendanceEvents.filter((a) => a.deviceTimestamp.slice(0, 10) === todayIso);
+  // Local calendar date; only recorded statuses count (an acknowledgement is a receipt, not attendance).
+  const todayIso = isoDateDaysAgo(0);
+  const todaysAttendance = attendanceEvents.filter((a) => isStatusEvent(a) && dateKeyOfTimestamp(a.deviceTimestamp) === todayIso);
   const presentToday = todaysAttendance.filter((a) => a.eventType === 'check_in' || a.eventType === 'half_day').length;
   const attendanceRate = todaysAttendance.length
     ? Math.round((presentToday / todaysAttendance.length) * 100)
@@ -33,8 +36,8 @@ export default function AdminOverview() {
   const attendanceTrend = useMemo(() => {
     const days = Array.from({ length: 14 }, (_, i) => 13 - i);
     return days.map((d) => {
-      const dateIso = isoDateDaysAgo(d).slice(0, 10);
-      const dayEvents = attendanceEvents.filter((a) => a.deviceTimestamp.slice(0, 10) === dateIso);
+      const dateIso = isoDateDaysAgo(d);
+      const dayEvents = attendanceEvents.filter((a) => isStatusEvent(a) && dateKeyOfTimestamp(a.deviceTimestamp) === dateIso);
       const present = dayEvents.filter((a) => a.eventType === 'check_in' || a.eventType === 'half_day').length;
       const rate = dayEvents.length ? Math.round((present / dayEvents.length) * 100) : 0;
       return { label: formatDate(isoDateDaysAgo(d), { month: 'short', day: '2-digit', year: undefined }), value: rate };
@@ -44,14 +47,16 @@ export default function AdminOverview() {
   const wagesBySite = useMemo(
     () =>
       sites.map((site) => {
-        const siteWorkerIds = new Set(workers.filter((w) => w.siteId === site.id).map((w) => w.id));
+        const siteWorkerIds = new Set(workers.filter((w) => w.role === 'worker' && w.siteId === site.id).map((w) => w.id));
         const total = payments.filter((p) => siteWorkerIds.has(p.workerId)).reduce((s, p) => s + p.amount, 0);
         return { label: site.name.split(' ')[0], value: Math.round(total) };
       }),
     [sites, workers, payments],
   );
 
-  const recentLedger = [...ledgerEntries].slice(-6).reverse();
+  // The API returns ledger rows newest-first. Keep the newest six instead of
+  // slicing from the tail, which previously displayed the oldest seed rows.
+  const recentLedger = [...ledgerEntries].sort((a, b) => b.seq - a.seq).slice(0, 6);
   const recentAttendance = [...todaysAttendance]
     .sort((a, b) => (a.deviceTimestamp < b.deviceTimestamp ? 1 : -1))
     .slice(0, 6);

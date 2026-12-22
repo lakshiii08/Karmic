@@ -3,7 +3,7 @@ TrustLedger model - append-only immutable event log.
 """
 import uuid
 from datetime import datetime
-from sqlalchemy import String, BigInteger, ForeignKey, DateTime, Text, JSON
+from sqlalchemy import String, BigInteger, ForeignKey, DateTime, Text, JSON, event
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 
@@ -36,3 +36,19 @@ class LedgerEntry(Base):
     
     def __repr__(self) -> str:
         return f"<LedgerEntry(seq={self.seq}, entity_type={self.entity_type}, event_type={self.event_type})>"
+
+
+@event.listens_for(LedgerEntry, "before_update")
+def _prevent_ledger_update(_mapper, _connection, _target):
+    """Prevent normal ORM code from rewriting an immutable ledger row.
+
+    Database-role/trigger enforcement remains the production deployment layer;
+    this guard prevents accidental mutation through the application itself.
+    """
+    raise ValueError("TrustLedger entries are append-only and cannot be updated")
+
+
+@event.listens_for(LedgerEntry, "before_delete")
+def _prevent_ledger_delete(_mapper, _connection, _target):
+    """Prevent normal ORM code from deleting an immutable ledger row."""
+    raise ValueError("TrustLedger entries are append-only and cannot be deleted")
