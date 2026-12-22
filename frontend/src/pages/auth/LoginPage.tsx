@@ -100,7 +100,7 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <p className="relative text-xs text-karmic-400">Hackathon demo build — frontend only, mock data.</p>
+        <p className="relative text-xs text-karmic-400">Every entry is saved to the KARMIC server and recorded in the TrustLedger.</p>
       </div>
 
       {/* Form panel */}

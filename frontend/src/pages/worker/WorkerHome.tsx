@@ -74,13 +74,24 @@ export default function WorkerHome() {
               const day = dateKeyOfTimestamp(a.deviceTimestamp);
               const relative = relativeDayName(day, today);
               return (
-                <li key={a.id} className="flex items-center gap-3 flex-wrap">
-                  <AttendancePill eventType={a.eventType} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block whitespace-nowrap text-sm text-ink-700">{formatDayHeading(day)}</span>
-                    {relative && <span className="block text-xs text-ink-400">{relative}</span>}
-                  </span>
-                  <Button size="sm" variant="secondary" icon={<CheckCircle2 size={14} />} onClick={() => acknowledgeAttendance(a.id)}>
+                // The status and date stay together on one line; when the
+                // button does not fit beside them (very narrow phones) it drops
+                // to its own line instead of overlapping the date.
+                <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <div className="flex items-center gap-3">
+                    <AttendancePill eventType={a.eventType} />
+                    <span>
+                      <span className="block whitespace-nowrap text-sm text-ink-700">{formatDayHeading(day)}</span>
+                      {relative && <span className="block text-xs text-ink-400">{relative}</span>}
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="ml-auto"
+                    icon={<CheckCircle2 size={14} />}
+                    onClick={() => acknowledgeAttendance(a.id)}
+                  >
                     Acknowledge
                   </Button>
                 </li>
